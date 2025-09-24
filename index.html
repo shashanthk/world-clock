@@ -1,339 +1,443 @@
-<!DOCTYPE html>
-<html lang="en" class="dark">
+<!doctype html>
+<html lang="en" class="no-js">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>World Clock & Timezone Utility</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/lucide@latest"></script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Timeboard — UTC • Epoch • Local • Any Timezone</title>
+  <meta name="color-scheme" content="dark light" />
 
-    <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            -webkit-font-smoothing: antialiased;
-            -moz-osx-font-smoothing: grayscale;
-        }
-        /* Custom scrollbar for a more modern look */
-        ::-webkit-scrollbar {
-            width: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #1f2937; /* dark:bg-gray-800 */
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #4b5563; /* dark:bg-gray-600 */
-            border-radius: 4px;
-        }
-        html.light ::-webkit-scrollbar-track {
-            background: #f3f4f6; /* light:bg-gray-100 */
-        }
-        html.light ::-webkit-scrollbar-thumb {
-            background: #d1d5db; /* light:bg-gray-300 */
-        }
-        .time-card {
-            background-color: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            transition: all 0.3s ease;
-        }
-        .time-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-        }
-        html.light .time-card {
-             background-color: rgba(255, 255, 255, 0.7);
-             border: 1px solid rgba(0, 0, 0, 0.08);
-        }
-        /* Lucide icon styling */
-        .lucide {
-            width: 20px;
-            height: 20px;
-            stroke-width: 2;
-        }
-        .copy-button .lucide-check { display: none; }
-        .copy-button.copied .lucide-copy { display: none; }
-        .copy-button.copied .lucide-check { display: inline-block; }
-        .tabular-nums-font {
-            font-variant-numeric: tabular-nums;
-        }
-    </style>
+  <!-- Pre-paint theme selection to avoid FOUC -->
+  <script>
+    (function () {
+      const saved = localStorage.getItem('theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const theme = saved ?? (prefersDark ? 'dark' : 'light');
+      document.documentElement.classList.remove('no-js');
+      document.documentElement.classList.add(theme);
+    })();
+  </script>
+
+  <style>
+    :root {
+      --bg: #0b0e11;
+      --panel: #131922;
+      --panel-2: #0f141a;
+      --text: #e8edf2;
+      --muted: #a9b6c3;
+      --accent: #3b82f6;
+      --success: #10b981;
+      --danger: #ef4444;
+      --ring: rgba(59,130,246,.5);
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 16px;
+    }
+    html.light {
+      --bg: #f6f7fb;
+      --panel: #ffffff;
+      --panel-2: #f0f3f8;
+      --text: #0b1220;
+      --muted: #475569;
+      --accent: #2563eb;
+      --success: #059669;
+      --danger: #dc2626;
+      --ring: rgba(37,99,235,.5);
+      --shadow: 0 10px 30px rgba(2,6,23,.08);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font: 16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, "Helvetica Neue", Arial, "Apple Color Emoji","Segoe UI Emoji";
+      color: var(--text);
+      background: radial-gradient(1200px 600px at 10% 0%, rgba(59,130,246,.08), transparent 60%),
+                  radial-gradient(900px 500px at 90% 20%, rgba(16,185,129,.08), transparent 60%),
+                  var(--bg);
+    }
+    header, main, footer { width: min(1100px, 92%); margin: 0 auto; }
+    header { padding: 28px 0 8px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing: .2px; }
+    .brand svg { width: 26px; height: 26px; }
+    .muted { color: var(--muted); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px;
+      background: var(--panel-2); border: 1px solid rgba(148,163,184,.15);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      margin: 18px 0 28px;
+    }
+    @media (min-width: 780px) {
+      .grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid rgba(148,163,184,.12);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+      transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    }
+    .card:hover { transform: translateY(-2px); }
+    @media (prefers-reduced-motion: reduce) {
+      .card, .card:hover { transition: none; transform: none; }
+    }
+    .card h2 { margin: 0 0 6px; font-size: 15px; font-weight: 700; letter-spacing: .2px; }
+    .card .value { font-weight: 800; font-size: clamp(22px, 4vw, 32px); letter-spacing: .5px; margin: 6px 0 10px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .copy {
+      border: 1px solid rgba(148,163,184,.18);
+      background: linear-gradient(180deg, var(--panel-2), transparent);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font: inherit;
+    }
+    .copy:focus-visible, .search:focus-visible, .toggle:focus-visible {
+      outline: 2px solid var(--ring); outline-offset: 2px;
+    }
+    .copy .status { margin-left: 8px; font-size: 12px; color: var(--muted); }
+    .copy.copied { border-color: rgba(16,185,129,.5); }
+    .copy.copied .status { color: var(--success); }
+    .searchbar {
+      display: grid; grid-template-columns: 1fr auto; gap: 10px; width: 100%;
+    }
+    .search, .toggle, .select {
+      border-radius: 12px;
+      border: 1px solid rgba(148,163,184,.22);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 10px 12px;
+    }
+    .toggle { cursor: pointer; }
+    .helper { font-size: 13px; color: var(--muted); margin-top: 8px; }
+    .result {
+      margin-top: 10px; padding: 12px; border-radius: 12px; background: var(--panel-2);
+      border: 1px solid rgba(148,163,184,.12);
+    }
+    footer { padding: 20px 0 40px; color: var(--muted); }
+    .sr-only {
+      position: absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;
+    }
+  </style>
+  <noscript>
+    <style> .needs-js { display: none !important; } </style>
+  </noscript>
 </head>
-<body class="bg-gray-900 text-gray-200 dark:bg-gray-900 dark:text-gray-200 transition-colors duration-300">
-
-    <div class="min-h-screen w-full p-4 sm:p-6 lg:p-8">
-        <div class="max-w-7xl mx-auto">
-            
-            <!-- Header -->
-            <header class="flex justify-between items-center mb-8">
-                <h1 class="text-2xl sm:text-3xl font-bold text-white">World Clock</h1>
-                <button id="theme-toggle" class="p-2 rounded-full text-gray-400 hover:text-white hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-900 focus:ring-white">
-                    <svg id="theme-icon-light" class="h-6 w-6 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
-                    <svg id="theme-icon-dark" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
-                </button>
-            </header>
-
-            <!-- Main Grid -->
-            <main class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                
-                <!-- UTC Time -->
-                <div class="time-card rounded-xl p-6 col-span-1 md:col-span-2 lg:col-span-1">
-                    <div class="flex items-center justify-between mb-4">
-                        <h2 class="text-lg font-semibold text-gray-300 dark:text-gray-400">UTC Time</h2>
-                        <i data-lucide="globe-2" class="lucide text-blue-400"></i>
-                    </div>
-                    <p id="utc-time" class="text-3xl font-bold text-white tracking-tight tabular-nums-font">Loading...</p>
-                    <p class="text-sm text-gray-400 dark:text-gray-500 mt-1">Coordinated Universal Time</p>
-                    <button class="copy-button mt-4 w-full sm:w-auto text-sm font-medium text-gray-300 dark:text-gray-400 py-2 px-3 rounded-lg bg-gray-700 hover:bg-gray-600 flex items-center justify-center gap-2" data-target="utc-time-value">
-                        <i data-lucide="copy" class="lucide-copy"></i>
-                        <i data-lucide="check" class="lucide-check text-green-400"></i>
-                        <span class="copy-text">Copy UTC String</span>
-                    </button>
-                    <input type="hidden" id="utc-time-value">
-                </div>
-                
-                <!-- Unix Epoch -->
-                <div class="time-card rounded-xl p-6">
-                    <div class="flex items-center justify-between mb-4">
-                        <h2 class="text-lg font-semibold text-gray-300 dark:text-gray-400">Unix Epoch</h2>
-                        <i data-lucide="timer" class="lucide text-purple-400"></i>
-                    </div>
-                    <p id="epoch-time" class="text-3xl font-bold text-white tracking-tight tabular-nums-font">Loading...</p>
-                    <p class="text-sm text-gray-400 dark:text-gray-500 mt-1">Seconds since Jan 1, 1970</p>
-                    <button class="copy-button mt-4 w-full sm:w-auto text-sm font-medium text-gray-300 dark:text-gray-400 py-2 px-3 rounded-lg bg-gray-700 hover:bg-gray-600 flex items-center justify-center gap-2" data-target="epoch-time">
-                        <i data-lucide="copy" class="lucide-copy"></i>
-                        <i data-lucide="check" class="lucide-check text-green-400"></i>
-                        <span class="copy-text">Copy Epoch</span>
-                    </button>
-                </div>
-                
-                <!-- Local Time -->
-                <div class="time-card rounded-xl p-6">
-                    <div class="flex items-center justify-between mb-4">
-                        <h2 class="text-lg font-semibold text-gray-300 dark:text-gray-400">Your Local Time</h2>
-                         <i data-lucide="map-pin" class="lucide text-green-400"></i>
-                    </div>
-                    <p id="local-time" class="text-3xl font-bold text-white tracking-tight tabular-nums-font">Loading...</p>
-                    <p id="local-time-12hr" class="text-xl font-medium text-gray-300 dark:text-gray-400 tracking-tight tabular-nums-font -mt-1">Loading...</p>
-                    <p id="local-timezone" class="text-sm text-gray-400 dark:text-gray-500 mt-2">Detecting timezone...</p>
-                </div>
-
-                <!-- Timezone Search -->
-                <div class="time-card rounded-xl p-6 md:col-span-2 lg:col-span-3">
-                    <h2 class="text-lg font-semibold text-gray-300 dark:text-gray-400 mb-4">Search Timezone</h2>
-                    <div id="timezone-fetch-error" class="hidden text-sm text-red-400 bg-red-900/20 p-3 rounded-lg mb-4"></div>
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="text" id="timezone-search" list="timezone-list" placeholder="e.g., Europe/London, America/New_York" class="flex-grow bg-gray-800 dark:bg-gray-700 border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 text-white">
-                        <datalist id="timezone-list"></datalist>
-                        <button id="search-button" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-900 focus:ring-blue-500 flex items-center justify-center gap-2">
-                            <i data-lucide="search"></i>
-                            <span>Search</span>
-                        </button>
-                    </div>
-                    <div id="search-result" class="mt-6 min-h-[100px]">
-                         <!-- Search results will be displayed here -->
-                         <div class="text-center text-gray-500 pt-4">Search for a timezone to see the current time.</div>
-                    </div>
-                </div>
-
-            </main>
-            
-            <footer class="text-center mt-12 text-gray-500 text-sm">
-                <p>Powered by Vanilla JS, Tailwind CSS, and the World Time API.</p>
-            </footer>
-        </div>
+<body>
+  <header>
+    <div class="brand">
+      <!-- Minimal inline icon -->
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 7v5l3 3"></path>
+      </svg>
+      <div>
+        <div>Timeboard</div>
+        <div class="muted" style="font-size:12px">UTC • Epoch • Local • Any Timezone</div>
+      </div>
     </div>
-    
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const utcTimeElement = document.getElementById('utc-time');
-            const utcTimeValueInput = document.getElementById('utc-time-value');
-            const epochTimeElement = document.getElementById('epoch-time');
-            const localTimeElement = document.getElementById('local-time');
-            const localTime12hrElement = document.getElementById('local-time-12hr');
-            const localTimezoneElement = document.getElementById('local-timezone');
-            const timezoneSearchInput = document.getElementById('timezone-search');
-            const searchButton = document.getElementById('search-button');
-            const searchResultElement = document.getElementById('search-result');
-            const timezoneList = document.getElementById('timezone-list');
-            const timezoneFetchError = document.getElementById('timezone-fetch-error');
-            let activeSearchedTimezone = null; // Variable to hold the currently active searched timezone
 
-            // --- Timezone List Population with Retry Logic ---
-            async function fetchTimezones(retries = 3, delay = 1000) {
-                try {
-                    const response = await fetch('https://worldtimeapi.org/api/timezone');
-                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-                    const timezones = await response.json();
-                    const options = timezones.map(tz => `<option value="${tz}"></option>`).join('');
-                    timezoneList.innerHTML = options;
-                    timezoneFetchError.classList.add('hidden'); // Hide error on success
-                } catch (error) {
-                    if (retries > 0) {
-                        console.warn(`Failed to fetch timezones, retrying in ${delay / 1000}s... (${retries - 1} retries left)`);
-                        setTimeout(() => fetchTimezones(retries - 1, delay * 2), delay);
-                    } else {
-                        console.error('Error fetching timezones after multiple retries:', error);
-                        timezoneFetchError.textContent = 'Could not load timezone suggestions due to a persistent network issue. You can still search by typing the full timezone name (e.g., "America/New_York").';
-                        timezoneFetchError.classList.remove('hidden');
-                    }
-                }
-            }
-            fetchTimezones();
+    <button id="themeToggle" class="toggle" type="button" aria-pressed="false" title="Toggle dark/light theme">
+      <span aria-hidden="true">Theme</span>
+    </button>
+  </header>
 
-            // --- Live Time Updates ---
-            function updateTimes() {
-                const now = new Date();
+  <main>
+    <section class="grid" aria-label="Live clocks">
+      <!-- UTC -->
+      <article class="card">
+        <h2>UTC</h2>
+        <time id="utcTime" class="value" datetime="" aria-live="polite">--:--:--</time>
+        <div class="row">
+          <button class="copy" data-copy="utc" type="button" title="Copy UTC string">
+            Copy UTC <span class="status" aria-live="polite">Ready</span>
+          </button>
+        </div>
+        <div class="helper">Coordinated Universal Time (no DST).</div>
+      </article>
 
-                // UTC Time
-                utcTimeElement.textContent = now.toLocaleTimeString('en-US', { timeZone: 'UTC', hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                utcTimeValueInput.value = now.toUTCString();
+      <!-- Unix Epoch -->
+      <article class="card">
+        <h2>Unix Epoch (seconds)</h2>
+        <div id="epochTime" class="value" aria-live="polite">0</div>
+        <div class="row">
+          <button class="copy" data-copy="epoch" type="button" title="Copy Epoch seconds">
+            Copy Epoch <span class="status" aria-live="polite">Ready</span>
+          </button>
+        </div>
+        <div class="helper">Seconds since 1970-01-01T00:00:00Z.</div>
+      </article>
 
-                // Epoch Time
-                epochTimeElement.textContent = Math.floor(now.getTime() / 1000);
+      <!-- Local -->
+      <article class="card">
+        <h2>Your Local Time</h2>
+        <div class="value" aria-live="polite">
+          <time id="local24" datetime="">--:--:--</time>
+          <span class="muted"> / </span>
+          <time id="local12" datetime="">--:--:--</time>
+        </div>
+        <div class="row">
+          <button class="copy" data-copy="local24" type="button" title="Copy local time (24h)">
+            Copy 24h <span class="status" aria-live="polite">Ready</span>
+          </button>
+          <button class="copy" data-copy="local12" type="button" title="Copy local time (12h)">
+            Copy 12h <span class="status" aria-live="polite">Ready</span>
+          </button>
+        </div>
+        <div class="helper">Shows both 24-hour and 12-hour with AM/PM.</div>
+      </article>
 
-                // Local Time
-                localTimeElement.textContent = now.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                localTime12hrElement.textContent = now.toLocaleTimeString([], { hour12: true, hour: 'numeric', minute: '2-digit', second: '2-digit' });
+      <!-- Search any timezone -->
+      <article class="card">
+        <h2>Search a Country, City, or Timezone</h2>
 
-                // Update searched timezone if one is active
-                if (activeSearchedTimezone) {
-                    const searchedTimeDisplay = document.getElementById('searched-time-display');
-                    if (searchedTimeDisplay) {
-                        searchedTimeDisplay.textContent = now.toLocaleTimeString([], { 
-                            timeZone: activeSearchedTimezone,
-                            hour12: false,
-                            hour: '2-digit', minute: '2-digit', second: '2-digit' 
-                        });
-                    }
-                }
-            }
+        <form id="searchForm" class="searchbar needs-js" autocomplete="off" role="search" aria-label="Timezone search">
+          <label for="tzInput" class="sr-only">Timezone</label>
+          <input id="tzInput" class="search" name="timezone" list="tzList" placeholder="e.g., Asia/Kolkata, Europe/London, America/New_York" required />
+          <button class="toggle" type="submit" title="Show current time for selected timezone">Show</button>
+          <datalist id="tzList"></datalist>
+        </form>
 
-            // --- Initial Setup ---
-            // Detect local timezone
-            try {
-                const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-                localTimezoneElement.textContent = userTimezone.replace(/_/g, ' ');
-            } catch (e) {
-                localTimezoneElement.textContent = 'Could not detect timezone.';
-            }
+        <div id="searchHelper" class="helper">Start typing and pick a timezone from suggestions. Works offline in modern browsers using built-in timezone data.</div>
 
-            // Start the clock
-            updateTimes();
-            setInterval(updateTimes, 1000);
+        <div id="searchResult" class="result" role="status" aria-live="polite" hidden>
+          <div class="row" style="justify-content:space-between; align-items:baseline;">
+            <div>
+              <strong id="tzLabel">—</strong>
+              <div class="muted" id="tzMeta" style="font-size:12px">—</div>
+            </div>
+            <div>
+              <button class="copy" data-copy="searched" type="button" title="Copy searched timezone time">
+                Copy <span class="status" aria-live="polite">Ready</span>
+              </button>
+            </div>
+          </div>
+          <div class="value"><time id="tzNow" datetime="">--:--:--</time></div>
+        </div>
+      </article>
+    </section>
+  </main>
 
-            // --- Timezone Search Functionality ---
-            async function searchTimezone() {
-                const timezone = timezoneSearchInput.value.trim();
-                if (!timezone) {
-                    activeSearchedTimezone = null; // Clear active timezone if search is empty
-                    searchResultElement.innerHTML = `<div class="text-center text-gray-500 pt-4">Search for a timezone to see the current time.</div>`;
-                    return;
-                }
+  <footer>
+    <span class="pill">Pro tip: click “Copy” to grab UTC or Epoch quickly.</span>
+  </footer>
 
-                searchResultElement.innerHTML = `<div class="flex justify-center items-center h-full"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-400"></div></div>`;
+  <script type="module">
+    // ---------- Utilities ----------
+    const $ = (sel, root = document) => root.querySelector(sel);
+    const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
-                try {
-                    const response = await fetch(`https://worldtimeapi.org/api/timezone/${timezone}`);
-                    if (!response.ok) {
-                        throw new Error(`Invalid timezone or network error.`);
-                    }
-                    const data = await response.json();
-                    
-                    activeSearchedTimezone = data.timezone; // Set the active timezone for the live update loop
-                    
-                    const searchedTime = new Date(data.datetime);
-                    const offset = data.utc_offset;
-                    
-                    searchResultElement.innerHTML = `
-                        <div class="bg-gray-800 dark:bg-gray-800/50 p-6 rounded-lg">
-                           <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center">
-                               <div>
-                                    <h3 class="text-xl font-bold text-white">${data.timezone.replace(/_/g, ' ')}</h3>
-                                    <p class="text-gray-400">${data.abbreviation} (UTC ${offset})</p>
-                               </div>
-                               <p id="searched-time-display" class="text-3xl font-semibold text-white mt-2 sm:mt-0 tabular-nums-font">${searchedTime.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })}</p>
-                           </div>
-                           <div class="mt-4 text-sm text-gray-500">
-                               <p>Day of the week: ${searchedTime.toLocaleString([], { weekday: 'long' })}</p>
-                               <p>Date: ${searchedTime.toLocaleString([], { year: 'numeric', month: 'long', day: 'numeric' })}</p>
-                           </div>
-                        </div>
-                    `;
-                    // Immediately call updateTimes to ensure the time is correct and starts ticking
-                    updateTimes();
-                } catch (error) {
-                    activeSearchedTimezone = null; // Reset on error
-                    searchResultElement.innerHTML = `
-                        <div class="text-center text-red-400 p-4 bg-red-900/20 rounded-lg">
-                           <p><strong>Error:</strong> Could not find timezone "${timezone}".</p>
-                           <p class="text-sm mt-1">Please use the format "Region/City", e.g., "Asia/Tokyo".</p>
-                        </div>
-                    `;
-                }
-            }
+    function fmtDateISO(date) { return date.toISOString(); }
 
-            searchButton.addEventListener('click', searchTimezone);
-            timezoneSearchInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    searchTimezone();
-                }
-            });
+    function debounce(fn, ms = 250) {
+      let t; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+    }
 
-            // --- Theme Toggle ---
-            const themeToggle = document.getElementById('theme-toggle');
-            const lightIcon = document.getElementById('theme-icon-light');
-            const darkIcon = document.getElementById('theme-icon-dark');
-            
-            themeToggle.addEventListener('click', () => {
-                document.documentElement.classList.toggle('dark');
-                document.documentElement.classList.toggle('light');
-                lightIcon.classList.toggle('hidden');
-                darkIcon.classList.toggle('hidden');
-            });
-            // On page load, set initial state
-             if (document.documentElement.classList.contains('dark')) {
-                darkIcon.classList.remove('hidden');
-                lightIcon.classList.add('hidden');
-             } else {
-                darkIcon.classList.add('hidden');
-                lightIcon.classList.remove('hidden');
-             }
+    async function fetchWithTimeout(url, ms = 6000) {
+      const ctrl = new AbortController();
+      const id = setTimeout(() => ctrl.abort(), ms);
+      try { return await fetch(url, { signal: ctrl.signal }); }
+      finally { clearTimeout(id); }
+    }
 
+    // ---------- Theme toggle ----------
+    const themeToggle = $('#themeToggle');
+    function applyTheme(to) {
+      const html = document.documentElement;
+      html.classList.remove('dark', 'light');
+      html.classList.add(to);
+      localStorage.setItem('theme', to);
+      themeToggle.setAttribute('aria-pressed', String(to === 'dark'));
+    }
+    themeToggle.addEventListener('click', () => {
+      const html = document.documentElement;
+      applyTheme(html.classList.contains('dark') ? 'light' : 'dark');
+    });
 
-            // --- Copy to Clipboard ---
-            document.querySelectorAll('.copy-button').forEach(button => {
-                button.addEventListener('click', () => {
-                    const targetId = button.dataset.target;
-                    const elementToCopy = document.getElementById(targetId);
-                    
-                    // Use hidden input for UTC string, otherwise use textContent
-                    const valueToCopy = elementToCopy.tagName === 'INPUT' ? elementToCopy.value : elementToCopy.textContent;
-                    
-                    // A temporary textarea is needed for document.execCommand
-                    const textarea = document.createElement('textarea');
-                    textarea.value = valueToCopy;
-                    document.body.appendChild(textarea);
-                    textarea.select();
-                    try {
-                        document.execCommand('copy');
-                        button.classList.add('copied');
-                        button.querySelector('.copy-text').textContent = 'Copied!';
+    // ---------- Formatters (cached) ----------
+    const fmtUTC = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'UTC', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    });
+    const fmtLocal24 = new Intl.DateTimeFormat(undefined, {
+      hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit'
+    });
+    const fmtLocal12 = new Intl.DateTimeFormat(undefined, {
+      hour: 'numeric', minute: '2-digit', second: '2-digit'
+    });
 
-                        setTimeout(() => {
-                           button.classList.remove('copied');
-                           button.querySelector('.copy-text').textContent = button.dataset.target.includes('utc') ? 'Copy UTC String' : 'Copy Epoch';
-                        }, 2000);
-                    } catch (err) {
-                        console.error('Failed to copy text: ', err);
-                    }
-                    document.body.removeChild(textarea);
-                });
-            });
-            
-            // Render Lucide icons
-            lucide.createIcons();
-        });
-    </script>
+    function makeTZFormatter(tz) {
+      return new Intl.DateTimeFormat(undefined, {
+        timeZone: tz, hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+    }
+
+    // ---------- Elements ----------
+    const elUtc = $('#utcTime');
+    const elEpoch = $('#epochTime');
+    const elLocal24 = $('#local24');
+    const elLocal12 = $('#local12');
+
+    const tzInput = $('#tzInput');
+    const tzList = $('#tzList');
+    const searchForm = $('#searchForm');
+    const searchResult = $('#searchResult');
+    const tzLabel = $('#tzLabel');
+    const tzMeta = $('#tzMeta');
+    const tzNow = $('#tzNow');
+
+    let activeTZ = null;
+    let activeTZFmt = null;
+
+    // ---------- Copy handling (single delegated listener) ----------
+    async function modernCopy(text) {
+      try { await navigator.clipboard.writeText(text); return true; }
+      catch { // Fallback
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text; document.body.appendChild(ta);
+          ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+          return true;
+        } catch { return false; }
+      }
+    }
+
+    async function handleCopyClick(btn) {
+      const type = btn.getAttribute('data-copy');
+      let text = '';
+      const now = new Date();
+
+      if (type === 'utc') text = fmtUTC.format(now);
+      else if (type === 'epoch') text = String(Math.floor(now.getTime() / 1000));
+      else if (type === 'local24') text = fmtLocal24.format(now);
+      else if (type === 'local12') text = fmtLocal12.format(now);
+      else if (type === 'searched') text = activeTZFmt ? activeTZFmt.format(now) : '';
+
+      const ok = await modernCopy(text);
+      const status = btn.querySelector('.status');
+      btn.classList.toggle('copied', ok);
+      status.textContent = ok ? 'Copied!' : 'Failed';
+      setTimeout(() => { btn.classList.remove('copied'); status.textContent = 'Ready'; }, 1500);
+    }
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('.copy');
+      if (btn) handleCopyClick(btn);
+    });
+
+    // ---------- Timezone list: prefer built-in; fallback to API; final hardcoded fallback ----------
+    async function loadTimezones() {
+      let zones = [];
+      if (Intl.supportedValuesOf) {
+        try {
+          zones = Intl.supportedValuesOf('timeZone');
+        } catch {/* ignore */}
+      }
+      if (!zones.length) {
+        try {
+          const r = await fetchWithTimeout('https://worldtimeapi.org/api/timezone', 6500);
+          if (r.ok) zones = await r.json();
+        } catch {/* ignore */}
+      }
+      if (!zones.length) {
+        zones = ['UTC', 'Asia/Kolkata', 'Europe/London', 'America/New_York', 'Asia/Tokyo', 'Australia/Sydney'];
+      }
+      zones.sort((a, b) => a.localeCompare(b));
+      // Populate datalist
+      const frag = document.createDocumentFragment();
+      zones.forEach(z => {
+        const opt = document.createElement('option');
+        opt.value = z;
+        frag.appendChild(opt);
+      });
+      tzList.appendChild(frag);
+      return new Set(zones);
+    }
+
+    const knownZonesPromise = loadTimezones();
+
+    // ---------- Search: validate locally, render with Intl only ----------
+    async function showTimezone(tz) {
+      if (!tz) return;
+      const known = await knownZonesPromise;
+      if (!known.has(tz)) {
+        searchResult.hidden = true;
+        tzMeta.textContent = 'Unknown timezone. Choose from suggestions.';
+        return;
+      }
+      activeTZ = tz;
+      activeTZFmt = makeTZFormatter(tz);
+      tzLabel.textContent = tz;
+      // Best-effort metadata (offset) using DateTimeFormat parts
+      try {
+        const dtf = new Intl.DateTimeFormat('en', { timeZone: tz, timeZoneName: 'short', hour: '2-digit' });
+        const parts = dtf.formatToParts(new Date());
+        const tzName = parts.find(p => p.type === 'timeZoneName')?.value ?? '';
+        tzMeta.textContent = `Current TZ abbrev: ${tzName}`;
+      } catch {
+        tzMeta.textContent = '';
+      }
+      searchResult.hidden = false;
+      // Immediate paint
+      const now = new Date();
+      tzNow.textContent = activeTZFmt.format(now);
+      tzNow.setAttribute('datetime', fmtDateISO(now));
+    }
+
+    searchForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      showTimezone(tzInput.value.trim());
+    });
+
+    tzInput?.addEventListener('input', debounce(() => {
+      // If user selects from datalist, show immediately
+      const v = tzInput.value.trim();
+      if (v.includes('/')) showTimezone(v);
+    }, 250));
+
+    // ---------- Drift-free ticking aligned to second boundary ----------
+    function updateClocks() {
+      const now = new Date();
+      elUtc.textContent = fmtUTC.format(now);
+      elUtc.setAttribute('datetime', fmtDateISO(now));
+      elEpoch.textContent = Math.floor(now.getTime() / 1000);
+
+      elLocal24.textContent = fmtLocal24.format(now);
+      elLocal24.setAttribute('datetime', fmtDateISO(now));
+      elLocal12.textContent = fmtLocal12.format(now);
+      elLocal12.setAttribute('datetime', fmtDateISO(now));
+
+      if (activeTZFmt) {
+        tzNow.textContent = activeTZFmt.format(now);
+        tzNow.setAttribute('datetime', fmtDateISO(now));
+      }
+    }
+
+    function tick() {
+      updateClocks();
+      const now = Date.now();
+      const next = 1000 - (now % 1000);
+      setTimeout(tick, next);
+    }
+    tick();
+
+    // ---------- Deep-link: ?tz=Asia/Kolkata ----------
+    (function handleDeepLink() {
+      const u = new URL(location.href);
+      const tz = u.searchParams.get('tz');
+      if (tz) {
+        tzInput.value = tz;
+        showTimezone(tz);
+      }
+    })();
+
+    // ---------- Accessibility improvements ----------
+    // Keep theme toggle state in sync on load
+    themeToggle.setAttribute('aria-pressed',
+      String(document.documentElement.classList.contains('dark')));
+  </script>
 </body>
 </html>
